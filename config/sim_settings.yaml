@@ -1,0 +1,16 @@
+# config/sim_settings.yaml
+simulation:
+  name: "UR5e_Sim2Real_Environment"
+  time_step: 0.01 # 100Hz simulation frequency
+  gravity: [0, 0, -9.81]
+
+robot:
+  model_path: "data/ur5e/ur5e.urdf"
+  initial_joint_positions: [0.0, -1.57, 1.57, -1.57, -1.57, 0.0] # Home position
+  joint_names: ["shoulder_pan_joint", "shoulder_lift_joint", "elbow_joint", "wrist_1_joint", "wrist_2_joint", "wrist_3_joint"]
+
+tcp:
+  # TCP offset relative to the end-effector link (tool0)
+  # [x, y, z] offset in meters. 50mm offset along z-axis.
+  offset: [0.0, 0.0, 0.05]
+  link_name: "tool0"

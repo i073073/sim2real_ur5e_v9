@@ -1,0 +1,55 @@
+
+### 2.2. 상세 절차
+
+#### 2.2.1. Step 1: 데이터 수집 (Data Collection)
+
+*   **목표:** 시뮬레이션 환경과 실제 로봇 환경에서 동일한 명령에 대한 동작 데이터를 수집합니다.
+*   **실행 방법:**
+    1.  **명령 생성:** `Cognition Layer`의 `Mission Planner Agent`가 Pydantic `RobotCommand` 모델을 생성합니다. (예: `moveJ` 명령으로 특정 목표 관절 위치로 이동)
+    2.  **시뮬레이션 데이터 수집:** `Sim2Real Abstraction Layer`를 통해 `RobotCommand`를 `Genesis Simulator`로 전송합니다. 시뮬레이터는 `calculate_forward_kinematics` 함수를 사용하여 궤적을 계산하고, 시뮬레이션 궤적 데이터(`simulated_trajectory.jsonl`)를 기록합니다.
+    3.  **실제 데이터 수집:** `Sim2Real Abstraction Layer`를 통해 동일한 `RobotCommand`를 `UR5e RTDE Server Interface Node`로 전송합니다. `UR5e RTDE Client Node`는 로봇의 실시간 상태(`RobotState`)를 수신하여 실제 궤적 데이터(`actual_trajectory.jsonl`)를 기록합니다.
+
+#### 2.2.2. Step 2: 데이터 동기화 (Data Synchronization)
+
+*   **목표:** 시뮬레이션 데이터와 실제 데이터의 타임스탬프를 일치시켜 비교 가능한 형태로 만듭니다.
+*   **실행 방법:**
+    1.  **타임스탬프 정렬:** 두 데이터셋의 타임스탬프를 기준으로 선형 보간(Linear Interpolation)을 수행하여 동일한 시간 간격(예: 100Hz)으로 샘플링된 궤적을 생성합니다.
+    2.  **궤적 길이 일치:** 시뮬레이션과 실제 로봇의 동작 시간이 다를 수 있으므로, 짧은 궤적 길이에 맞춰 데이터를 자르거나, 긴 궤적의 끝부분을 무시합니다.
+
+#### 2.2.3. Step 3: 메트릭 계산 (Metric Calculation)
+
+*   **목표:** 정의된 메트릭(JPE, TCPE 등)을 사용하여 Sim2Real 갭을 정량화합니다.
+*   **실행 방법:**
+    1.  **데이터 로드:** `src/data_pipeline/data_loader.py`를 사용하여 수집된 JSON Lines 파일을 로드합니다.
+    2.  **메트릭 계산:** `src/s2r_replay/replay_module.py`의 `_calculate_tcp_error` 함수와 유사한 로직을 사용하여 각 타임스텝의 오차를 계산하고, `generate_analysis_report` 함수를 통해 평균, 최대, 표준 편차 등의 통계값을 산출합니다.
+
+#### 2.2.4. Step 4: 시각화 및 분석 (Visualization and Analysis)
+
+*   **목표:** 오차 발생 지점을 시각적으로 파악하고, 오차의 패턴을 분석합니다.
+*   **실행 방법:**
+    1.  **궤적 시각화:** 3D 시각화 도구(예: Rviz, Plotly)를 사용하여 실제 궤적과 시뮬레이션 궤적을 동시에 표시합니다.
+    2.  **시계열 오차 플롯:** 각 관절 및 TCP 축(X, Y, Z)별로 시간 경과에 따른 오차를 그래프로 표시합니다.
+    3.  **패턴 분석:**
+        *   **정적 오차 (Static Error):** 궤적 시작점과 끝점에서 지속적으로 발생하는 오차. (예: TCP 오프셋 설정 오류, 기구학적 모델링 오류)
+        *   **동적 오차 (Dynamic Error):** 동작 중 특정 속도나 가속도 구간에서 발생하는 오차. (예: 마찰 계수, 관성 파라미터 불일치)
+
+#### 2.2.5. Step 5: 근본 원인 분석 (Root Cause Analysis, RCA)
+
+*   **목표:** 시각화 및 분석 결과를 바탕으로 Sim2Real 갭의 원인을 식별합니다.
+*   **잠재적 원인:**
+    *   **기구학적 모델링 오류:** `config/sim_settings.yaml`에 정의된 TCP 오프셋이 실제 로봇의 그리퍼 길이와 불일치. URDF 파일의 링크 길이 또는 조인트 위치 정의 오류.
+    *   **물리 엔진 파라미터 불일치:** 시뮬레이터의 마찰 계수, 관성, 중력 설정이 실제 로봇의 물리적 특성과 다름.
+    *   **제어기 구현 차이:** 시뮬레이션 환경의 `ros_control` 제어기와 URSim의 내부 제어기 간의 궤적 생성 알고리즘 차이.
+    *   **데이터 수집 지연:** RTDE 통신 지연으로 인해 실제 로봇 상태가 지연되어 보고됨.
+
+#### 2.2.6. Step 6: 시뮬레이터 파라미터 튜닝 및 반복 (Simulator Parameter Tuning and Iteration)
+
+*   **목표:** RCA 결과를 바탕으로 시뮬레이터 파라미터를 수정하고, 갭이 목표 임계값 이하로 떨어질 때까지 절차를 반복합니다.
+*   **실행 방법:**
+    1.  **파라미터 수정:** `config/sim_settings.yaml` 또는 URDF 파일을 수정합니다. (예: `tcp: offset` 값을 실제 측정값으로 업데이트)
+    2.  **재검증:** Step 1부터 Step 5까지의 절차를 다시 수행하여 갭이 감소했는지 확인합니다.
+    3.  **MLOps 연동:** `src/s2r_replay/mlops_integration.py`를 사용하여 튜닝 전후의 갭 분석 결과를 MLflow에 기록하여 개선 효과를 추적합니다.
+
+## 3. Sim2Real 갭 분석 스크립트 (Python)
+
+다음 스크립트는 Step 3의 메트릭 계산 및 Step 4의 시각화 분석을 수행하는 모듈입니다.

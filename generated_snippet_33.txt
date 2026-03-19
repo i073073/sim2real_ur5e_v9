@@ -1,0 +1,4 @@
+
+### 2.2. RL 학습 구현 (PPO)
+
+모방 학습 모델의 가중치를 PPO(Proximal Policy Optimization) 알고리즘의 초기 정책으로 로드하여 학습을 시작합니다. PPO는 정책 경사법(Policy Gradient)의 일종으로, 로봇 제어와 같은 연속적인 행동 공간 문제에 적합합니다.

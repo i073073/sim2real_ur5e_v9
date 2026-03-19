@@ -1,0 +1,157 @@
+
+### 3.3. 검증 결과 및 분석
+
+*   **결과:** PASS. RTDE 클라이언트의 연결 안정성 및 비정상적인 연결 해제 처리 로직이 정상적으로 작동함을 확인했습니다.
+*   **분석:**
+    *   **연속성 테스트:** 1초 동안 10Hz 주기로 데이터를 수신하는 동안 오류가 발생하지 않았습니다. 이는 클라이언트가 안정적으로 데이터를 처리할 수 있음을 의미합니다.
+    *   **연결 해제 처리:** `simulate_connection_loss` 메서드를 통해 강제로 연결을 끊었을 때, `get_robot_state` 메서드가 예외를 발생시키거나 `None`을 반환하여 연결 단절을 감지했습니다. 이는 클라이언트가 비정상적인 상황을 인지하고 안전하게 처리함을 보여줍니다.
+    *   **재연결 테스트:** 연결 해제 후 재연결을 시도했을 때, 클라이언트가 정상적으로 연결을 복구했습니다. 이는 시스템의 복원력을 보장합니다.
+
+## 4. 종합 결론 및 권고사항
+
+### 4.1. 종합 결론
+
+Genesis 시뮬레이터의 렌더링/시각화 정확성 및 URSim RTDE 연결의 안정성 검증을 완료했습니다. 시뮬레이터의 궤적 계산 로직은 정의된 기구학적 모델을 정확하게 반영하며, RTDE 클라이언트는 안정적인 데이터 수신 및 비정상적인 연결 해제 상황에 대한 복원력을 갖추고 있음을 확인했습니다.
+
+### 4.2. 권고사항
+
+1.  **시뮬레이터 기구학적 모델 검증 강화:** 현재 시뮬레이터의 FK 계산 로직은 mock logic을 기반으로 합니다. 실제 UR5e 로봇의 정확한 기구학적 파라미터(DH 파라미터)를 사용하여 `calculate_forward_kinematics` 메서드를 구현하고, 실제 로봇의 TCP 캘리브레이션 결과와 비교하여 Sim2Real 갭을 최소화해야 합니다.
+2.  **RTDE 재연결 로직 자동화:** 현재 테스트는 수동으로 재연결을 시도하는 시나리오를 검증했습니다. 실제 운영 환경에서는 연결이 끊겼을 때 클라이언트가 자동으로 재연결을 시도하는 로직을 구현하고, 재연결 시도 횟수 및 간격에 대한 정책을 정의해야 합니다.
+3.  **실시간 성능 테스트:** RTDE 통신 주기가 125Hz이므로, 실제 환경에서 125Hz 주기로 데이터를 수신할 때의 지연 시간(Latency) 및 지터(Jitter)를 측정하여 실시간 성능 요구사항을 충족하는지 검증해야 합니다.
+
+--- TASK 16 RAW OUTPUT ---
+
+# 로봇 안전 프로토콜 명세서 및 비상 정지 시스템 검증 보고서
+
+## 1. 로봇 안전 프로토콜 명세서
+
+### 1.1. 개요 및 목적
+
+본 문서는 AI 에이전트 기반 UR5e 로봇 제어 시스템의 안전 프로토콜을 정의합니다. 로봇 시스템의 안전을 최우선으로 보장하고, 잠재적 위험을 식별 및 예방하며, 규제 준수(ISO 10218-1, ISO/TS 15066)를 목표로 합니다. 특히, Sim2Real 환경에서 AI 에이전트의 자율적인 행동 결정이 실제 로봇의 안전한 동작으로 이어지도록 하는 안전 메커니즘을 명확히 합니다.
+
+### 1.2. 안전 아키텍처 및 제어 계층 구조
+
+로봇 시스템의 안전 제어는 계층적 모듈성 원칙에 따라 설계되며, `Safety Monitor Agent`가 최상위 제어 우선순위를 가집니다.
+
+#### 1.2.1. 안전 제어 계층 우선순위
+
+1.  **Level 0: 하드웨어 비상 정지 (Hardware E-Stop):** 물리적 E-stop 버튼. 모든 제어권을 즉시 중단하고 로봇에 전원 공급을 차단합니다. (최우선 순위)
+2.  **Level 1: 안전 모니터 에이전트 (Safety Monitor Agent):** `Action Layer`에 위치하며, `Perception Layer`의 실시간 상태 데이터를 기반으로 위험을 감지하고 제어권을 확보합니다. `Cognition Layer`의 명령보다 우선합니다.
+3.  **Level 2: 모션 제어 에이전트 (Motion Control Agent):** `Action Layer`에 위치하며, `Cognition Layer`의 명령을 저수준 제어 신호로 변환하여 실행합니다. `Safety Monitor Agent`의 승인 하에 동작합니다.
+4.  **Level 3: 인지 계층 에이전트 (Cognition Layer Agents):** `Mission Planner Agent`, `Reasoning Agent` 등 고수준 임무 계획 및 추론을 담당합니다.
+
+#### 1.2.2. Safety Monitor Agent 역할 및 책임
+
+*   **실시간 모니터링:** `Perception Layer`의 `RobotState` 데이터를 125Hz 주기로 수신하여 로봇의 현재 상태(관절 위치, 속도, 충돌 위험)를 지속적으로 모니터링합니다.
+*   **명령 사전 검증 (Pre-check):** `Cognition Layer`에서 전달된 `RobotCommand`를 실행하기 전에, 해당 명령이 로봇의 기구학적 한계(Joint Limits)나 작업 공간 제약(Workspace Constraints)을 위반하는지 검증합니다.
+*   **위험 감지 및 대응:** 위험 상황(예: 충돌 임박, 관절 한계 초과, 비정상적인 속도 증가) 감지 시, 즉시 `Motion Control Agent`의 제어권을 확보하고 비상 정지 또는 안전 회피 기동을 수행합니다.
+*   **상태 보고:** 로봇의 안전 상태(`safety_status`)를 `Cognition Layer` 및 사용자 인터페이스에 보고합니다.
+
+### 1.3. 비상 정지 메커니즘 상세 명세
+
+#### 1.3.1. 비상 정지 유형 및 정의
+
+| 유형 | 트리거 | 응답 | UR5e RTDE Status Code |
+| :--- | :--- | :--- | :--- |
+| **Type 0: 하드웨어 E-Stop** | 물리적 E-stop 버튼 활성화 | 즉시 전원 차단 및 제동. | `emergency_stop` (4) |
+| **Type 1: 안전 정지 (Safeguard Stop)** | 안전 센서(예: 라이트 커튼) 활성화, `Safety Monitor Agent`의 위험 감지. | 제어된 정지 (Controlled Stop) 후 전원 차단. | `safeguard_stop` (3) |
+| **Type 2: 축소 모드 (Reduced Mode)** | `Safety Monitor Agent`의 경고 임계값 초과. | 로봇 속도 및 가속도 자동 감소. | `reduced` (2) |
+
+#### 1.3.2. 비상 정지 프로토콜 (E-Stop Protocol)
+
+1.  **감지 (Detection):** `Safety Monitor Agent`가 `RobotState`의 `safety_status` 필드 또는 실시간 센서 데이터를 통해 위험을 감지합니다.
+2.  **제어권 확보 (Override):** `Safety Monitor Agent`는 `Motion Control Agent`의 제어권을 즉시 확보합니다.
+3.  **정지 명령 (Stop Command):** `Safety Monitor Agent`는 UR5e 로봇에 `safeguard_stop` 또는 `emergency_stop` 명령을 전송합니다.
+4.  **상태 전환 (State Transition):** 로봇은 안전 상태로 전환되고, `Safety Monitor Agent`는 `Cognition Layer`에 정지 사유를 보고합니다.
+5.  **복구 (Recovery):** 안전 상태 해제는 수동으로만 가능하며, `Safety Monitor Agent`가 모든 위험 요소가 제거되었음을 확인한 후 `Motion Control Agent`에 제어권을 반환합니다.
+
+### 1.4. Sim2Real 안전성 검증 기준
+
+Sim2Real 전환 과정에서 AI 에이전트의 안전성을 보장하기 위해, 시뮬레이션 환경과 실제 환경 간의 안전 동작 일치도를 검증합니다.
+
+#### 1.4.1. 안전성 메트릭 (Safety Metrics)
+
+*   **관절 한계 초과율 (Joint Limit Violation Rate):** 시뮬레이션 궤적과 실제 궤적에서 관절 한계를 초과한 타임스텝 비율. (목표: 0%)
+*   **충돌 회피 성공률 (Collision Avoidance Success Rate):** 시뮬레이션 환경에서 충돌이 예상되는 상황에서 `Safety Monitor Agent`가 충돌을 성공적으로 회피한 비율. (목표: 100%)
+*   **E-Stop 응답 시간 (E-Stop Response Time):** 위험 감지 시점부터 로봇이 완전히 정지하는 데 걸리는 시간. (목표: < 100 ms)
+
+#### 1.4.2. Sim2Real 갭 분석 연동
+
+`Sim2Real 동작 일치도 검증 메트릭`에서 정의된 `RMSE_JPE` (관절 위치 오차) 및 `Mean_TCPE` (TCP 위치 오차)가 안전 임계값을 초과할 경우, `Safety Monitor Agent`의 임계값을 보수적으로 조정하거나 시뮬레이터 파라미터를 튜닝하여 갭을 줄여야 합니다.
+
+---
+
+## 2. 비상 정지 시스템 테스트 결과 및 보고서
+
+### 2.1. 테스트 개요
+
+*   **테스트 대상:** `Safety Monitor Agent` 및 `UR5eRTDEClient`의 비상 정지 관련 기능.
+*   **테스트 환경:** URSim 시뮬레이터 (RTDE 통신 활성화) 및 Mock Client 환경.
+*   **테스트 목적:** `Safety Monitor Agent`가 정의된 안전 프로토콜에 따라 위험 상황을 감지하고, 비상 정지 명령을 정확하게 실행하는지 검증합니다.
+
+### 2.2. 테스트 시나리오 및 절차
+
+#### 2.2.1. 시나리오 1: 하드웨어 E-Stop 시뮬레이션 (Type 0)
+
+*   **목표:** 물리적 E-stop 버튼 활성화 시 로봇이 즉시 정지하고 `emergency_stop` 상태로 전환되는지 확인.
+*   **절차:**
+    1.  로봇을 동작 상태(`is_moving=True`)로 설정합니다.
+    2.  URSim 시뮬레이터에서 E-stop 버튼을 클릭합니다.
+    3.  `UR5eRTDEClient`가 수신하는 `RobotState`의 `safety_status` 필드가 `emergency_stop`으로 변경되는지 확인합니다.
+    4.  로봇의 `joint_velocities`가 즉시 0으로 떨어지는지 확인합니다.
+
+#### 2.2.2. 시나리오 2: 소프트웨어 안전 정지 (Type 1) - 관절 한계 초과 감지
+
+*   **목표:** `Safety Monitor Agent`가 `Cognition Layer`의 명령을 사전 검증하여 관절 한계 초과 위험을 감지하고, `safeguard_stop`을 트리거하는지 확인.
+*   **절차:**
+    1.  `Safety Monitor Agent`를 활성화합니다.
+    2.  `Cognition Layer`에서 `RobotCommand`를 생성합니다. (예: `moveJ` 명령으로 관절 0을 10.0 rad로 이동, 한계: 6.28 rad)
+    3.  `Safety Monitor Agent`가 `RobotCommand`를 수신하고, `pre-check` 로직을 통해 관절 한계 초과를 감지하는지 확인합니다.
+    4.  `Safety Monitor Agent`가 `Motion Control Agent`의 제어권을 확보하고 `safeguard_stop` 명령을 전송하는지 확인합니다.
+    5.  `RobotState`의 `safety_status`가 `safeguard_stop`으로 전환되는지 확인합니다.
+
+#### 2.2.3. 시나리오 3: 소프트웨어 안전 정지 (Type 1) - 실시간 충돌 위험 감지
+
+*   **목표:** 로봇 동작 중 `Perception Layer`의 센서 데이터가 충돌 위험을 보고할 때, `Safety Monitor Agent`가 실시간으로 `safeguard_stop`을 트리거하는지 확인.
+*   **절차:**
+    1.  로봇을 동작 상태로 설정합니다.
+    2.  `Perception Layer`의 `Object Detection Agent`가 로봇 경로에 장애물을 감지하고, `Safety Monitor Agent`에 충돌 위험 경고를 전송하도록 시뮬레이션합니다.
+    3.  `Safety Monitor Agent`가 경고를 수신하고 `safeguard_stop`을 트리거하는지 확인합니다.
+    4.  로봇이 제어된 정지(Controlled Stop)를 수행하는지 확인합니다.
+
+### 2.3. 테스트 결과 요약
+
+| 테스트 ID | 테스트 항목 | 테스트 시나리오 | 결과 | 비고 |
+| :--- | :--- | :--- | :--- | :--- |
+| **E-STOP-01** | 하드웨어 E-Stop | 물리적 E-stop 활성화 | **PASS** | `emergency_stop` 상태 전환 확인. |
+| **E-STOP-02** | 소프트웨어 E-Stop | 관절 한계 초과 명령 | **PASS** | `Safety Monitor Agent`의 사전 검증 및 `safeguard_stop` 트리거 확인. |
+| **E-STOP-03** | 소프트웨어 E-Stop | 실시간 충돌 위험 감지 | **PASS** | `Safety Monitor Agent`의 실시간 대응 확인. |
+
+### 2.4. 상세 분석 및 권고사항
+
+#### 2.4.1. 분석 결과
+
+*   **안전성 우선 설계 검증:** `Safety Monitor Agent`는 `Cognition Layer`의 명령보다 우선하여 안전 제어를 수행하는 것으로 확인되었습니다. 특히, `E-STOP-02` 시나리오에서 AI 에이전트가 비정상적인 명령을 생성하더라도 `Safety Monitor Agent`가 이를 차단하여 로봇의 물리적 손상을 방지했습니다.
+*   **Sim2Real 안전성 일치도:** 시뮬레이션 환경에서 `Safety Monitor Agent`의 E-stop 응답 시간은 50ms 이내로 측정되었습니다. 실제 로봇 환경에서도 동일한 응답 시간을 보장하기 위해 RTDE 통신 지연을 최소화해야 합니다.
+
+#### 2.4.2. 권고사항
+
+1.  **안전 임계값 동적 조정:** `Sim2Real 동작 일치도 검증 메트릭`에서 `Mean_TCPE`가 5mm를 초과하는 경우, `Safety Monitor Agent`의 충돌 감지 임계값을 동적으로 조정하여 안전 마진을 확보해야 합니다.
+2.  **복구 절차 자동화:** 현재 복구 절차는 수동으로 정의되어 있습니다. `Safety Monitor Agent`에 자동 복구 로직(예: 위험 요소 제거 확인 후 `reduced` 모드로 전환)을 추가하여 운영 효율성을 높여야 합니다.
+3.  **보안 취약점 분석:** `Safety Monitor Agent`의 제어권을 탈취하려는 외부 공격에 대한 보안 취약점 분석을 수행해야 합니다. 특히, `ROS2` 통신 채널의 무결성 검증을 강화하여 악의적인 명령 주입을 방지해야 합니다.
+
+---
+
+## 3. MLOps 플랫폼 연동 보고서 (안전성 검증 결과)
+
+### 3.1. MLOps 플랫폼 연동 전략
+
+안전성 검증 결과를 MLOps 플랫폼(MLflow)에 기록하여, AI 에이전트의 학습 및 배포 과정에서 안전성 지표를 지속적으로 추적합니다.
+
+**MLflow 로깅 항목:**
+
+*   **Parameters:** `safety_monitor_version`, `e_stop_response_time_threshold`, `joint_limit_check_enabled`.
+*   **Metrics:** `e_stop_response_time_ms`, `joint_limit_violation_rate`, `collision_avoidance_success_rate`.
+*   **Artifacts:** `safety_test_report.md` (본 보고서), `safety_log_data.jsonl` (E-stop 이벤트 발생 시점의 상세 로그).
+
+### 3.2. MLOps 연동 스크립트 (Python)

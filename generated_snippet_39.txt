@@ -1,0 +1,4 @@
+
+## 3. Streamlit 기반 포인트 분류 UI
+
+Streamlit을 사용하여 로봇 공정 프로그램의 웨이포인트를 시각적으로 표시하고, 사용자가 각 포인트를 "필수(mandatory)", "선택(optional)", "삭제(delete)"로 분류할 수 있는 UI를 구현합니다.

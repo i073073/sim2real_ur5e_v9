@@ -1,0 +1,30 @@
+
+--- TASK 5 RAW OUTPUT ---
+
+# UR5e 명령어 라이브러리 및 RTDE 통신 기능 검증 보고서
+
+## 1. 테스트 개요
+
+### 1.1. 테스트 목적
+
+본 테스트는 UR5e 로봇 제어 시스템의 핵심 구성 요소인 RTDE 통신 모듈 및 명령어 라이브러리(`src/rtde_client.py`)의 기능적 정확성과 신뢰성을 검증하는 것을 목표로 합니다. 특히, Pydantic 기반의 `RobotCommand` 모델을 통한 명령 전달, 실시간 로봇 상태 수신, 그리고 10Hz 데이터 로깅 기능의 유효성을 확인합니다.
+
+### 1.2. 테스트 환경
+
+*   **테스트 대상 모듈:** `src/rtde_client.py` (UR5eRTDEClient 클래스)
+*   **테스트 프레임워크:** Python Pytest
+*   **테스트 환경 구성:**
+    *   **시뮬레이션 환경:** URSim (Universal Robots Simulator) 또는 Mock Client (테스트 스크립트 내 MockUR5eRTDEClient 사용)
+    *   **운영체제:** Ubuntu 20.04 LTS
+    *   **Python 라이브러리:** `pytest`, `rtde-python`, `pydantic`
+
+### 1.3. 테스트 항목
+
+1.  **RTDE 연결 및 해제 테스트:** URSim 서버와의 연결 및 해제 기능 검증.
+2.  **실시간 상태 수신 테스트:** `get_robot_state()` 메서드를 통한 로봇 상태 데이터 수신 및 Pydantic 모델 변환 검증.
+3.  **명령어 실행 테스트:** `moveJ`, `moveL`, `speedJ` 명령의 Pydantic 모델 기반 실행 및 파라미터 전달 검증.
+4.  **데이터 로깅 기능 테스트:** 10Hz 주기로 관절값 로깅 기능의 정확성 및 데이터 무결성 검증.
+
+## 2. 테스트 스크립트 (Pytest)
+
+다음은 `src/rtde_client.py` 모듈의 기능을 검증하기 위한 Pytest 스크립트입니다. Mock 클라이언트를 사용하여 실제 URSim 연결 없이도 테스트를 수행할 수 있도록 설계되었습니다.

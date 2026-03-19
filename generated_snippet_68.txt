@@ -1,0 +1,4 @@
+
+#### 3.3.2. Action Layer 수정 (`src/action/motion_control_agent.py`)
+
+`Motion Control Agent`가 HRL 환경을 사용하여 저수준 제어 정책을 실행합니다.

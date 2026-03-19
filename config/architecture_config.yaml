@@ -1,0 +1,38 @@
+# config/architecture_config.yaml
+system_name: "AI_Robot_Control_System"
+version: "1.0.0"
+
+# High-level architecture definition
+architecture:
+  type: "Hierarchical_Layered_Model"
+  layers:
+    - name: "PerceptionLayer"
+      description: "Sensor data acquisition and processing."
+      agents:
+        - "SensorFusionAgent"
+        - "ObjectDetectionAgent"
+        - "EnvironmentMappingAgent"
+    - name: "CognitionLayer"
+      description: "High-level planning, reasoning, and decision making."
+      agents:
+        - "MissionPlannerAgent"
+        - "ReasoningAgent"
+        - "KnowledgeBaseAgent"
+    - name: "ActionLayer"
+      description: "Low-level control and execution."
+      agents:
+        - "MotionControlAgent"
+        - "SafetyMonitorAgent"
+
+# Orchestration framework selection details
+orchestration:
+  high_level_framework: "CrewAI"
+  low_level_framework: "ROS2"
+  integration_strategy: "Hybrid_Gateway_Model"
+  communication_protocol: "DDS (Data Distribution Service) for ROS2, Message Queue for CrewAI internal communication"
+
+# Safety configuration
+safety_monitoring:
+  enabled: true
+  monitor_agent: "SafetyMonitorAgent"
+  critical_parameters: ["collision_risk", "battery_level", "joint_limits"]

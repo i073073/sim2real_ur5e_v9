@@ -1,0 +1,33 @@
+graph TD
+    subgraph Cognition Layer (CrewAI)
+        A[User Goal] --> B(Mission Planner Agent);
+        B --> C(Reasoning Agent);
+        C --> D(Pydantic Command Generation);
+    end
+
+    subgraph Action Layer (ROS2/RTDE)
+        D --> E(ROS2 Gateway Node);
+        E --> F(Safety Monitor Agent);
+        F --> G(UR5e RTDE Server Interface);
+        G --> H(UR5e Robot);
+    end
+
+    subgraph Perception Layer (ROS2/RTDE)
+        H --> I(UR5e RTDE Client Node);
+        I --> J(State Estimator Agent);
+        J --> K(Pydantic State Generation);
+    end
+
+    K --> C;
+
+    style A fill:#f9f,stroke:#333,stroke-width:2px
+    style B fill:#f9f,stroke:#333,stroke-width:2px
+    style C fill:#f9f,stroke:#333,stroke-width:2px
+    style D fill:#f9f,stroke:#333,stroke-width:2px
+    style E fill:#ccf,stroke:#333,stroke-width:2px
+    style F fill:#ccf,stroke:#333,stroke-width:2px
+    style G fill:#ccf,stroke:#333,stroke-width:2px
+    style H fill:#fcc,stroke:#333,stroke-width:2px
+    style I fill:#ccf,stroke:#333,stroke-width:2px
+    style J fill:#ccf,stroke:#333,stroke-width:2px
+    style K fill:#ccf,stroke:#333,stroke-width:2px

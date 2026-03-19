@@ -1,0 +1,4 @@
+
+### 2.2. 공정 프로그램 최적화 로직 (RL Trainer)
+
+PPO 알고리즘을 사용하여 `UR5eRLEnvironment`에서 최적의 궤적을 학습합니다.

@@ -1,0 +1,4 @@
+
+#### 2.3.2. 모델 학습 및 배포 수정 (`src/model_training/dt_model.py`)
+
+기존 LSTM 모델 대신 Transformer 기반의 DT 모델을 학습합니다.

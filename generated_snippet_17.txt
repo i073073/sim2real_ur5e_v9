@@ -1,0 +1,10 @@
+    pip install streamlit rtde-python pydantic
+    ```
+3.  **Streamlit 실행:** `src/app.py` 스크립트를 실행합니다.
+    ```bash
+    streamlit run src/app.py
+    ```
+
+### 4.2. 로깅 결과 확인
+
+Streamlit UI에서 "Start Logging" 버튼을 클릭하면 `data/joint_log.csv` 파일에 10Hz 주기로 관절값이 기록됩니다.

@@ -1,0 +1,18 @@
+
+## 3. MLOps 플랫폼 연동 보고서
+
+### 3.1. MLOps 플랫폼 연동 전략
+
+MLOps 플랫폼 연동은 데이터 수집 파이프라인의 마지막 단계로, 검증된 데이터를 중앙 집중식으로 관리하고 모델 학습에 활용할 수 있도록 합니다. 본 프로젝트에서는 **MLflow**를 사용하여 실험 추적 및 데이터 아티팩트 관리를 수행하고, **DVC (Data Version Control)**를 사용하여 데이터셋 버전을 관리합니다.
+
+**파이프라인 단계:**
+
+1.  **데이터 수집 (Perception Layer):** `UR5eRTDEClient`가 URSim에서 실시간 관절값 데이터를 수집하여 `data/raw_joint_data.jsonl`에 저장합니다.
+2.  **데이터 검증 (Data Validation Module):** `DataValidator`가 `raw_joint_data.jsonl`을 읽어 유효성을 검증하고, 유효한 데이터만 `data/validated_data.jsonl`에 저장합니다.
+3.  **MLOps 플랫폼 연동 (MLflow/DVC):**
+    *   **DVC Add:** `dvc add data/validated_data.jsonl` 명령을 실행하여 검증된 데이터셋을 DVC로 버전 관리합니다. DVC는 데이터셋의 해시값을 계산하여 `.dvc` 파일에 저장하고, 실제 데이터는 원격 스토리지(S3, GCS 등)에 업로드합니다.
+    *   **MLflow Tracking:** MLflow API를 사용하여 데이터 검증 결과를 로깅합니다. `mlflow.log_param`을 사용하여 `validation_report`의 통계(총 레코드 수, 유효 레코드 수, 무효 레코드 이유)를 기록하고, `mlflow.log_artifact`를 사용하여 `validated_data.jsonl` 파일의 DVC 메타데이터를 아티팩트로 저장합니다.
+
+### 3.2. MLOps 연동 스크립트 (`src/data_pipeline/mlops_integration.py`)
+
+다음 스크립트는 데이터 검증 후 MLflow에 결과를 로깅하고 DVC로 데이터셋을 버전 관리하는 과정을 시뮬레이션합니다.

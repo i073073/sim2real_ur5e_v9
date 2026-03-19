@@ -1,0 +1,35 @@
+Starting UR5e Sim2Real Simulator...
+Loading URDF model from: data/ur5e/ur5e.urdf
+Robot model 'UR5e' loaded successfully.
+Robot state updated. Current TCP position: [0.0, 0.0, 0.55]
+
+--- Joint Input Interface ---
+Current Joint Positions: [0.0, -1.57, 1.57, -1.57, -1.57, 0.0]
+Enter new joint positions (6 values separated by space) or 'q' to quit:
+> 0.5 -1.0 1.0 -1.0 -1.0 0.0
+Robot state updated. Current TCP position: [0.2397127660931141, 0.26237485370392877, 0.555]
+
+--- Trajectory Visualization ---
+Rendering point trail with 2 points.
+Point 0: [0.0, 0.0, 0.55]
+Point 1: [0.2397127660931141, 0.26237485370392877, 0.555]
+------------------------------
+
+--- Joint Input Interface ---
+Current Joint Positions: [0.5, -1.0, 1.0, -1.0, -1.0, 0.0]
+Enter new joint positions (6 values separated by space) or 'q' to quit:
+> 1.0 -0.5 0.5 -0.5 -0.5 0.0
+Robot state updated. Current TCP position: [0.3834860156008954, 0.4564648731023579, 0.56]
+
+--- Trajectory Visualization ---
+Rendering point trail with 3 points.
+Point 0: [0.0, 0.0, 0.55]
+Point 1: [0.2397127660931141, 0.26237485370392877, 0.555]
+Point 2: [0.3834860156008954, 0.4564648731023579, 0.56]
+------------------------------
+
+--- Joint Input Interface ---
+Current Joint Positions: [1.0, -0.5, 0.5, -0.5, -0.5, 0.0]
+Enter new joint positions (6 values separated by space) or 'q' to quit:
+> q
+Simulation finished.

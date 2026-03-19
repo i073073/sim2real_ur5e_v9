@@ -1,0 +1,23 @@
+
+### 2.4. 기대 효과
+
+*   **데이터 효율성:** 실제 로봇과의 상호작용 없이도 수집된 데이터만으로 최적의 정책을 학습할 수 있습니다.
+*   **유연한 제어:** RTG를 조건으로 사용하여, 동일한 정책으로 "빠르게 움직여" 또는 "안전하게 움직여"와 같은 다양한 목표를 달성할 수 있습니다.
+*   **Sim2Real 갭 완화:** 오프라인 RL은 시뮬레이션 환경의 불완전성을 보완하여, 실제 환경에서 더 안정적인 성능을 보입니다.
+
+## 3. 신규 알고리즘 적용 제안: Hierarchical RL (LLM-PPO)
+
+### 3.1. 제안 개요
+
+현재 `Cognition Layer`의 `Mission Planner Agent`는 CrewAI를 사용하여 임무를 하위 작업으로 분해합니다. 그러나 이 하위 작업이 `Action Layer`의 `Motion Control Agent`로 전달될 때, 저수준 제어 정책이 고수준 목표를 충분히 반영하지 못할 수 있습니다. LLM-PPO와 같은 HRL 접근법을 적용하여, LLM이 고수준 목표를 저수준 정책의 보상 함수로 변환하도록 제안합니다.
+
+### 3.2. LLM-PPO 알고리즘 설명
+
+*   **고수준 정책 (LLM Meta-Controller):** `Reasoning Agent` (CrewAI)가 LLM을 사용하여 현재 상태와 최종 목표를 분석하고, 다음으로 달성해야 할 중간 목표(Sub-goal)를 생성합니다.
+*   **저수준 정책 (PPO Controller):** `Motion Control Agent` (PPO)가 LLM이 생성한 중간 목표를 달성하기 위한 행동을 실행합니다. 저수준 정책의 보상 함수는 중간 목표 달성 여부에 따라 정의됩니다.
+
+### 3.3. 기존 아키텍처 통합 방안
+
+#### 3.3.1. Cognition Layer 수정 (`src/cognition/reasoning_agent.py`)
+
+`Reasoning Agent`가 LLM을 사용하여 고수준 임무를 중간 목표 시퀀스로 변환합니다.

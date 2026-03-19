@@ -1,0 +1,44 @@
+
+--- TASK 19 RAW OUTPUT ---
+
+# 최신 AI/ML 기술 동향 분석 및 Sim2Real 프로젝트 적용 제안서
+
+## 1. 최신 AI/ML 기술 동향 분석: Sim2Real 및 로봇 제어 분야
+
+AI 에이전트 시스템 아키텍처 전략 보고서 및 UR5e Sim2Real 프로젝트 명세서를 검토한 결과, 현재 프로젝트는 계층적 모듈성(Perception-Cognition-Action)을 기반으로 LLM 기반 추론(CrewAI)과 실시간 제어(ROS2)를 통합하는 견고한 구조를 갖추고 있습니다. 특히, 모방 학습(Imitation Learning)을 통한 초기 정책 획득 및 강화학습(RL)을 통한 최적화 전략은 로봇 제어 분야의 표준적인 접근법입니다.
+
+그러나 최신 AI/ML 연구 동향은 Sim2Real 갭을 줄이고, 데이터 효율성을 높이며, 복잡한 임무 계획 능력을 강화하는 방향으로 빠르게 발전하고 있습니다. 현재 프로젝트의 핵심 과제인 **Sim2Real 갭 최소화**와 **데이터 효율적인 학습**을 해결하기 위해, 다음 두 가지 최신 기술 동향을 분석하고 적용 가능성을 탐색합니다.
+
+### 1.1. 동향 1: 오프라인 강화학습 (Offline Reinforcement Learning) 및 시퀀스 모델링
+
+*   **개요:** 기존 RL은 환경과의 실시간 상호작용(Online RL)을 통해 데이터를 수집하고 학습합니다. 이는 특히 실제 로봇 환경에서 데이터 수집 비용이 높고, 안전 문제로 인해 탐색이 제한되는 Sim2Real 환경에 부적합합니다. 오프라인 RL은 미리 수집된 정적 데이터셋만으로 정책을 학습하는 방법론입니다.
+*   **핵심 알고리즘:** Decision Transformer (DT), Conservative Q-Learning (CQL) 등.
+*   **적용 가능성:** 현재 프로젝트의 MLOps 파이프라인은 URSim에서 데이터를 수집하고 유효성을 검증합니다. 오프라인 RL은 이 수집된 데이터셋을 활용하여, 실제 로봇과의 상호작용 없이도 최적의 정책을 학습할 수 있게 합니다. 특히 DT는 LLM과 유사한 Transformer 아키텍처를 사용하여 시계열 데이터를 모델링하므로, 기존 CrewAI 기반의 LLM 추론 계층과 시너지 효과를 낼 수 있습니다.
+
+### 1.2. 동향 2: 계층적 강화학습 (Hierarchical Reinforcement Learning, HRL) 및 LLM 기반 계획
+
+*   **개요:** 복잡한 로봇 임무(예: "물체 A를 집어 B로 옮긴 후 C를 정리")는 단일 RL 정책으로 해결하기 어렵습니다. HRL은 고수준 정책(Meta-Controller)이 장기적인 목표를 계획하고, 저수준 정책(Controller)이 단기적인 행동을 실행하도록 계층을 분리합니다.
+*   **핵심 알고리즘:** LLM-PPO, Option-Critic Architecture 등.
+*   **적용 가능성:** 현재 프로젝트의 아키텍처는 `Cognition Layer` (CrewAI)와 `Action Layer` (PPO)로 이미 계층화되어 있습니다. LLM-PPO와 같은 HRL 접근법을 적용하면, `Reasoning Agent`가 LLM을 사용하여 고수준의 임무 계획을 수립하고, `Motion Control Agent`가 PPO를 사용하여 이 계획을 효율적으로 실행하도록 통합할 수 있습니다. 이는 `Cognition Layer`의 추론 능력을 `Action Layer`의 제어 성능으로 직접 연결하는 효과적인 방법입니다.
+
+## 2. 신규 알고리즘 적용 제안: Offline RL (Decision Transformer)
+
+### 2.1. 제안 개요
+
+현재 프로젝트의 모방 학습(IL) 모델은 로봇의 기존 동작을 모방하는 데 초점을 맞추고 있습니다. 그러나 IL은 데이터셋에 없는 새로운 상황에 대한 대처 능력이 부족합니다. 오프라인 RL의 Decision Transformer (DT)를 적용하여, 수집된 데이터셋에서 최적의 궤적을 추출하고, 목표(Return-to-Go)에 따라 유연하게 행동하는 정책을 학습할 것을 제안합니다.
+
+### 2.2. Decision Transformer (DT) 알고리즘 설명
+
+DT는 강화학습 문제를 시퀀스 모델링 문제로 재해석합니다. 기존 RL이 "현재 상태에서 다음 행동은 무엇인가?"를 묻는다면, DT는 "이러한 상태-행동-보상 시퀀스가 주어졌을 때, 다음 행동은 무엇인가?"를 묻습니다.
+
+*   **입력 시퀀스:** `[Return-to-Go, state_1, action_1, state_2, action_2, ..., state_t]`
+*   **출력:** `action_t`
+*   **Return-to-Go (RTG):** 앞으로 얻고자 하는 총 보상. DT는 이 RTG를 조건으로 받아, 목표 보상을 달성하기 위한 행동 시퀀스를 생성합니다.
+
+### 2.3. 기존 MLOps 파이프라인 통합 방안
+
+DT를 적용하기 위해 기존 MLOps 파이프라인의 데이터 전처리 및 모델 학습 단계를 다음과 같이 수정합니다.
+
+#### 2.3.1. 데이터 전처리 수정 (`src/model_training/data_preprocessor.py`)
+
+기존 IL 데이터셋은 `[state(t-sequence_length)...state(t-1)] -> state(t)` 형태였습니다. DT를 위해 `[state, action, reward]` 시퀀스를 구성하고, `Return-to-Go`를 계산하여 데이터셋에 추가합니다.

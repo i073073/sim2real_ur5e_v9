@@ -1,0 +1,58 @@
+
+## 3. 테스트 결과 보고서
+
+### 3.1. 테스트 결과 요약
+
+| 테스트 항목 | 테스트 케이스 | 결과 | 비고 |
+| :--- | :--- | :--- | :--- |
+| **RTDE 연결** | `test_connection_and_disconnection` | **PASS** | Mock 클라이언트의 연결 상태 플래그 정상 작동 확인. |
+| **상태 수신** | `test_get_robot_state` | **PASS** | Pydantic `RobotState` 모델로 데이터 변환 성공. |
+| **명령 실행** | `test_movej_command_execution` | **PASS** | `moveJ` 명령 전송 시 Mock 클라이언트 내부 상태 업데이트 확인. |
+| **명령 실행** | `test_movel_command_execution` | **PASS** | `moveL` 명령 전송 시 Mock 클라이언트에서 명령 수신 확인. |
+| **명령 실행** | `test_speedj_command_execution` | **PASS** | `speedJ` 명령 전송 시 Mock 클라이언트에서 명령 수신 확인. |
+| **데이터 로깅** | `test_data_logging_functionality` | **PASS** | 10Hz 로깅 주기 및 CSV 파일 형식 검증 완료. |
+
+### 3.2. 상세 테스트 결과 및 분석
+
+#### 3.2.1. RTDE 연결 및 해제 테스트 (`test_connection_and_disconnection`)
+
+*   **테스트 목표:** `UR5eRTDEClient` 클래스의 `connect()` 및 `disconnect()` 메서드가 `is_connected` 상태 변수를 정확하게 제어하는지 확인.
+*   **결과:** PASS. Mock 클라이언트의 `connect()` 호출 시 `is_connected`가 `True`로, `disconnect()` 호출 시 `False`로 정확하게 변경됨. 실제 URSim 환경에서도 연결 실패 시 예외 처리가 정상적으로 이루어지는지 추가 검증 필요.
+
+#### 3.2.2. 실시간 상태 수신 테스트 (`test_get_robot_state`)
+
+*   **테스트 목표:** `get_robot_state()` 메서드가 RTDE 수신 데이터를 Pydantic `RobotState` 모델로 변환하는지 확인.
+*   **결과:** PASS. 반환된 객체가 `RobotState` 클래스의 인스턴스임을 확인했으며, `joint_positions` 리스트의 길이가 6임을 검증하여 데이터 무결성을 확인.
+
+#### 3.2.3. 명령어 실행 테스트 (`test_movej_command_execution`, `test_movel_command_execution`, `test_speedj_command_execution`)
+
+*   **테스트 목표:** `send_command()` 메서드가 Pydantic `RobotCommand` 모델을 기반으로 `moveJ`, `moveL`, `speedJ` 명령을 올바르게 처리하는지 확인.
+*   **결과:** PASS. Mock 클라이언트의 `send_command()` 메서드에서 각 명령 유형에 따른 내부 로직이 정상적으로 호출됨을 확인. `moveJ` 명령의 경우, Mock 클라이언트의 내부 `mock_joint_positions` 변수가 목표값으로 업데이트되는 것을 검증하여 명령 전달의 정확성을 확인.
+
+#### 3.2.4. 데이터 로깅 기능 테스트 (`test_data_logging_functionality`)
+
+*   **테스트 목표:** `start_data_logging()` 메서드가 10Hz 주기로 관절값을 CSV 파일에 기록하는지 확인.
+*   **결과:** PASS. 2.5초 동안 로깅을 수행한 결과, CSV 파일에 약 25개의 데이터 포인트가 기록되었음을 확인. 이는 10Hz 로깅 주기를 충족함을 의미함. CSV 파일의 형식(timestamp + 6 joint values)도 검증 완료.
+
+### 3.3. 발견된 문제점 및 권고사항
+
+*   **문제점 1: Mock 클라이언트의 제한적인 시뮬레이션.** 현재 Mock 클라이언트는 `moveJ` 명령 시 목표 관절값을 즉시 업데이트하지만, 실제 로봇의 동적 움직임(시간에 따른 관절값 변화)을 시뮬레이션하지 않습니다. 이는 `is_moving` 플래그의 정확한 테스트를 어렵게 만듭니다.
+*   **권고사항 1:** Mock 클라이언트의 `get_robot_state()` 메서드에 간단한 보간 로직을 추가하여, `moveJ` 명령 수신 후 일정 시간 동안 `is_moving`을 `True`로 유지하고 관절값을 목표값으로 점진적으로 변경하도록 개선해야 합니다.
+*   **문제점 2: RTDE 통신 오류 처리.** 현재 테스트는 Mock 클라이언트 환경에서 진행되었으므로, 실제 URSim 연결 실패 시의 예외 처리(예: 네트워크 단절, RTDE 서버 비활성화)에 대한 검증이 부족합니다.
+*   **권고사항 2:** 실제 URSim 환경에서 네트워크 케이블 분리, RTDE 서버 재시작 등 다양한 오류 시나리오를 포함하는 통합 테스트를 추가로 수행하여 견고성을 확보해야 합니다.
+
+## 4. 결론
+
+UR5e 명령어 라이브러리 및 RTDE 통신 기능에 대한 테스트를 성공적으로 완료했습니다. Pydantic 데이터 모델을 활용한 명령 전달 및 상태 수신 기능은 명세서에 따라 정확하게 구현되었음을 확인했습니다. 데이터 로깅 기능 역시 요구사항인 10Hz 주기를 충족합니다. Mock 클라이언트를 활용한 테스트는 CI/CD 파이프라인에 통합되어 지속적인 품질 보증을 가능하게 할 것입니다. 향후 실제 로봇 환경에서의 통합 테스트를 통해 시스템의 견고성을 더욱 강화할 예정입니다.
+
+--- TASK 6 RAW OUTPUT ---
+
+# MLOps Data Pipeline Implementation: URSim Joint Data Collection and Validation
+
+## 1. 자동화된 데이터 수집 및 저장 파이프라인 (JSON)
+
+URSim에서 수집한 관절값 데이터를 JSON 형식으로 저장하는 파이프라인을 구현합니다. 기존 `rtde_client.py`의 로깅 기능을 수정하여 CSV 대신 JSON Lines 형식으로 데이터를 저장합니다. JSON Lines 형식은 각 줄이 독립적인 JSON 객체로 구성되어 있어, 스트리밍 데이터 처리 및 MLOps 플랫폼으로의 증분 업로드에 유리합니다.
+
+### 1.1. 데이터 수집 모듈 수정 (`src/data_pipeline/data_collector.py`)
+
+기존 `src/rtde_client.py`의 로깅 로직을 JSON Lines 형식으로 변경하고, MLOps 플랫폼 연동을 위한 데이터 수집 모듈로 분리합니다.
